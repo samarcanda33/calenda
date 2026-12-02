@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#7C2D12">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Calenda">
+<meta name="description" content="Calendari per fer el seguiment d'un tractament mèdic">
+<title>Calenda Carlo Magno</title>
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+/* VOICE everyday, calm and warm, for an older person using a phone
+   IDEA a paper wall calendar with coloured stickers
+   PICTURE the month grid itself, large, with coloured sticker dots
+   COLOUR ivory ground, white cards, warm brown ink, the six treatment colours
+   TYPE system sans, large: 18px base, 20px+ buttons
+   LAYOUT header, month bar, grid, legend; bottom tab bar for one hand */
+:root{color-scheme:light;--bg:#FAF7F2;--card:#FFFFFF;--ink:#2B2118;--soft:#6B5E52;--line:#E7DFD3;--brand:#7C2D12;--brand2:#9A3412;--tint:#F4EDE3;--today:#FDE9D7}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:18px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.wrap{max-width:640px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header.top{background:var(--brand);color:#fff;padding-top:calc(env(safe-area-inset-top,0px) + 14px);padding-bottom:14px}
+header.top .wrap{display:flex;align-items:center;gap:12px}
+header.top svg{flex:none}
+header.top h1{margin:0;font-size:24px;line-height:1.1;letter-spacing:.01em;font-weight:800}
+main{padding-bottom:calc(110px + env(safe-area-inset-bottom,0px))}
+section.view{padding-top:16px}
+h2{font-size:24px;margin:4px 0 12px;line-height:1.2}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:16px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:56px;padding:12px 18px;border-radius:14px;border:2px solid var(--line);background:var(--card);font-size:20px;font-weight:700;text-decoration:none;color:var(--ink)}
+.btn:active{transform:translateY(1px)}
+.btn:focus-visible,.tab:focus-visible,.day:focus-visible,.opt:focus-visible{outline:3px solid #2563EB;outline-offset:2px}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.block{display:flex;width:100%}
+.btn.ghost{background:transparent}
+.btn.danger{color:#B91C1C;border-color:#F3C9C9;background:#fff}
+.stack{display:grid;gap:12px}
+/* month bar */
+.monthbar{display:grid;grid-template-columns:56px minmax(0,1fr) 56px;gap:8px;align-items:center}
+.monthbar .btn{padding:0;min-width:56px;font-size:28px}
+.monthbar .btn:disabled{opacity:.3}
+select.month{width:100%;min-height:56px;border:2px solid var(--line);border-radius:14px;background:var(--card);font-size:21px;font-weight:800;text-align:center;text-align-last:center;padding:0 8px;appearance:none;-webkit-appearance:none}
+.todayrow{display:flex;justify-content:center;margin:12px 0}
+.todayrow .btn{min-width:60%}
+/* calendar */
+.cal{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:8px}
+.wk,.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.wk div{text-align:center;font-size:16px;font-weight:800;color:var(--soft);padding:6px 0}
+.wk div:nth-child(n+6){color:var(--brand2)}
+.day{position:relative;min-height:66px;border:1px solid var(--line);border-radius:12px;background:#fff;padding:4px 2px 6px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:20px;font-weight:700;line-height:1.1}
+.day.empty{border:none;background:transparent}
+.day.today{background:var(--today);border:3px solid var(--brand)}
+.day.has{background:#FFFDF9}
+.dots{display:grid;grid-template-columns:repeat(3,10px);gap:3px;justify-content:center}
+.dot{width:10px;height:10px;border-radius:50%}
+.day.noted::after{content:"";position:absolute;top:0;right:0;border-style:solid;border-width:0 14px 14px 0;border-color:transparent #8B5E34 transparent transparent;border-top-right-radius:10px}
+/* legend */
+.legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:8px 16px;margin-top:4px}
+.legend div{display:flex;align-items:center;gap:10px;font-size:17px}
+.sw{flex:none;width:22px;height:22px;border-radius:50%}
+.sw.note{border-radius:4px;background:linear-gradient(225deg,#8B5E34 50%,#fff 50%);border:1px solid var(--line)}
+/* tabs */
+nav.tabs{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px);z-index:20;box-shadow:0 -2px 10px rgba(60,40,20,.06)}
+nav.tabs .wrap{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding-top:6px;padding-bottom:6px}
+.tab{min-height:64px;border:0;border-radius:14px;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:16px;font-weight:700;color:var(--soft)}
+.tab svg{width:28px;height:28px}
+.tab[aria-selected=true]{background:var(--tint);color:var(--brand)}
+/* day sheet */
+.sheet{position:fixed;inset:0;background:var(--bg);z-index:50;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.sheet .head{position:sticky;top:0;background:var(--brand);color:#fff;padding-top:calc(env(safe-area-inset-top,0px) + 10px);padding-bottom:10px;z-index:2}
+.sheet .head .wrap{display:flex;align-items:center;gap:10px}
+.sheet .head .btn{background:#fff;color:var(--brand);border-color:#fff;min-height:52px;font-size:19px;white-space:nowrap;flex:none}
+.sheet .head .ttl{font-size:20px;font-weight:800;line-height:1.15}
+.sheet .body{padding-top:16px;padding-bottom:calc(32px + env(safe-area-inset-bottom,0px))}
+.hint{color:var(--soft);font-size:17px;margin:0 0 12px}
+.opts{display:grid;gap:10px}
+.opt{display:flex;align-items:center;gap:14px;width:100%;min-height:68px;padding:10px 14px;border-radius:16px;border:3px solid var(--c);background:#fff;text-align:left;font-size:20px;font-weight:700}
+.opt .box{flex:none;width:36px;height:36px;border-radius:10px;border:3px solid var(--c);display:grid;place-items:center;background:#fff}
+.opt .box svg{width:24px;height:24px;opacity:0}
+.opt[aria-pressed=true]{background:var(--c);color:var(--t)}
+.opt[aria-pressed=true] .box{background:#fff}
+.opt[aria-pressed=true] .box svg{opacity:1}
+.opt .st{margin-left:auto;font-size:16px;font-weight:700;opacity:.9;white-space:nowrap}
+label.big{display:block;font-size:20px;font-weight:800;margin:20px 0 8px}
+textarea{width:100%;min-height:170px;border:2px solid var(--line);border-radius:14px;padding:14px;font-size:19px;line-height:1.5;background:#fff;resize:vertical}
+textarea:focus,input:focus,select:focus{outline:3px solid #2563EB;outline-offset:1px}
+.saved{color:#15803D;font-size:16px;font-weight:700;min-height:24px;margin-top:6px}
+/* summary */
+.dates{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px}
+.dates label{font-weight:800;font-size:18px}
+input[type=date]{display:block;width:100%;min-height:56px;border:2px solid var(--line);border-radius:14px;padding:8px 12px;font-size:20px;background:#fff;margin-top:6px}
+.count{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:6px 12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.count:last-child{border-bottom:0}
+.count .nm{font-size:18px;font-weight:700}
+.count .n{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.count .bar{grid-column:2/4;height:10px;background:var(--tint);border-radius:6px;overflow:hidden}
+.count .bar i{display:block;height:100%;border-radius:6px}
+.entry{border-left:6px solid var(--brand);padding:10px 0 10px 12px;margin-bottom:12px}
+.entry h3{margin:0 0 6px;font-size:19px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:16px;font-weight:700;padding:4px 10px;border-radius:999px}
+.entry p{margin:8px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:18px}
+.entry p b{color:var(--soft)}
+.empty-msg{color:var(--soft);font-size:18px;text-align:center;padding:12px}
+.total{font-size:18px;margin:0 0 6px;color:var(--soft)}
+/* backup */
+.confirm{border:2px solid #F59E0B;background:#FFFBEB;border-radius:14px;padding:14px;margin-top:12px}
+.confirm p{margin:0 0 12px}
+.row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ol.steps{padding-left:24px;margin:6px 0 0}
+ol.steps li{margin-bottom:6px}
+details summary{font-weight:800;font-size:19px;min-height:48px;display:flex;align-items:center;cursor:pointer}
+.mono{width:100%;min-height:120px;font:14px/1.4 ui-monospace,Menlo,monospace}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom,0px));background:#2B2118;color:#fff;padding:14px 20px;border-radius:14px;font-size:18px;font-weight:700;z-index:80;max-width:calc(100% - 32px);text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.print-only{display:none}
+@media (prefers-reduced-motion:no-preference){.opt{transition:background .15s}}
+@media print{
+ body{background:#fff;font-size:13pt}
+ header.top,nav.tabs,.noprint,.toast,#vCal,#vBackup,.sheet{display:none!important}
+ #vSummary{display:block!important}
+ .card{border:1px solid #ccc;break-inside:avoid}
+ .print-only{display:block}
+ main{padding:0}
+ *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+<header class="top">
+ <div class="wrap">
+  <img src="icon.svg" width="44" height="44" alt="" style="flex:none;border-radius:10px">
+  <h1>CALENDA CARLO MAGNO</h1>
+ </div>
+</header>
+
+<main>
+ <!-- CALENDARI -->
+ <section class="view wrap" id="vCal">
+  <div class="monthbar">
+   <button class="btn" id="prev" aria-label="Mes anterior">&#8249;</button>
+   <select class="month" id="month" aria-label="Triar el mes"></select>
+   <button class="btn" id="next" aria-label="Mes següent">&#8250;</button>
+  </div>
+  <div class="todayrow"><button class="btn primary" id="goToday">Anar a avui</button></div>
+  <div class="cal">
+   <div class="wk" aria-hidden="true"><div>Dl</div><div>Dt</div><div>Dc</div><div>Dj</div><div>Dv</div><div>Ds</div><div>Dg</div></div>
+   <div class="grid" id="grid" role="grid"></div>
+  </div>
+  <p class="hint" style="margin-top:12px">Toca un dia per marcar-hi opcions o escriure-hi una anotació.</p>
+  <div class="card">
+   <h2 style="font-size:20px;margin-top:0">Llegenda</h2>
+   <div class="legend" id="legend"></div>
+  </div>
+ </section>
+
+ <!-- RESUM -->
+ <section class="view wrap" id="vSummary" hidden>
+  <h2>Extracció / Resum</h2>
+  <div class="card noprint">
+   <div class="dates">
+    <div><label for="dFrom">Data d'inici</label><input type="date" id="dFrom" min="2026-11-01" max="2027-12-31"></div>
+    <div><label for="dTo">Data de fi</label><input type="date" id="dTo" min="2026-11-01" max="2027-12-31"></div>
+   </div>
+   <button class="btn primary block" id="gen" style="margin-top:16px">Generar resum</button>
+  </div>
+  <div id="result"></div>
+ </section>
+
+ <!-- CÒPIA -->
+ <section class="view wrap" id="vBackup" hidden>
+  <h2>Còpia de seguretat</h2>
+  <div class="card">
+   <p class="hint">Les dades es guarden soles en aquest mòbil. Fes una còpia de tant en tant i envia-la per WhatsApp o guarda-la al núvol.</p>
+   <div class="stack">
+    <button class="btn primary block" id="dl">Descarregar còpia (fitxer JSON)</button>
+    <button class="btn block" id="restoreBtn">Restaurar còpia</button>
+    <input type="file" id="file" accept=".json,application/json" hidden>
+   </div>
+   <div id="confirmBox"></div>
+   <p class="hint" id="stats" style="margin:14px 0 0"></p>
+   <details style="margin-top:8px">
+    <summary>No s'ha descarregat el fitxer?</summary>
+    <p class="hint">Copia aquest text i guarda'l en una nota o envia'l per WhatsApp. Per restaurar-lo, desa'l com a fitxer acabat en .json.</p>
+    <button class="btn block" id="copyJson">Copiar el text de la còpia</button>
+   </details>
+  </div>
+  <div class="card">
+   <h2 style="font-size:20px;margin-top:0">Instal·lar-la al mòbil</h2>
+   <p style="margin:0 0 8px"><b>Android (Chrome):</b></p>
+   <ol class="steps"><li>Obre l'aplicació al Chrome.</li><li>Toca el menú <b>&#8942;</b> (a dalt a la dreta).</li><li>Tria <b>Afegeix a la pantalla d'inici</b>.</li></ol>
+   <p style="margin:14px 0 8px"><b>iPhone (Safari):</b></p>
+   <ol class="steps"><li>Obre l'aplicació al Safari.</li><li>Toca el botó <b>Compartir</b> (el quadrat amb la fletxa amunt).</li><li>Tria <b>Afegir a la pantalla d'inici</b>.</li></ol>
+   <p class="hint" style="margin:14px 0 0">Tot està dins d'un sol fitxer: funciona sense internet. Les dades es queden en aquest navegador i en aquest mòbil.</p>
+  </div>
+ </section>
+</main>
+
+<nav class="tabs noprint" role="tablist" aria-label="Seccions">
+ <div class="wrap">
+  <button class="tab" role="tab" data-v="vCal" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Calendari</button>
+  <button class="tab" role="tab" data-v="vSummary" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7M9 8h3"/></svg>Resum</button>
+  <button class="tab" role="tab" data-v="vBackup" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v3h16v-3"/></svg>Còpia</button>
+ </div>
+</nav>
+
+<!-- FITXA DEL DIA -->
+<div class="sheet" id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+ <div class="head"><div class="wrap">
+  <button class="btn" id="close">&#8249; Tornar</button>
+  <div class="ttl" id="sheetTitle"></div>
+ </div></div>
+ <div class="body wrap">
+  <p class="hint">Toca per marcar o desmarcar. Es guarda sol.</p>
+  <div class="opts" id="opts"></div>
+  <label class="big" for="note">Anotacions del dia</label>
+  <textarea id="note" placeholder="Símptomes, indicacions del metge, comentaris..."></textarea>
+  <div class="saved" id="saved" aria-live="polite"></div>
+  <div class="stack" style="margin-top:12px">
+   <button class="btn primary block" id="done">Fet, tornar al calendari</button>
+   <button class="btn danger block" id="clearDay">Esborrar aquest dia</button>
+   <div id="clearConfirm"></div>
+  </div>
+ </div>
+</div>
+
+<div class="toast" id="toast" hidden role="status" aria-live="polite"></div>
+
+<script>
+{
+const OPTS=[
+ {id:'sang',name:'Analítica Control Sang',c:'#DC2626',t:'#fff'},
+ {id:'orina',name:'Analítica Control Orina',c:'#EAB308',t:'#1C1917'},
+ {id:'visita',name:'Visita Mèdica',c:'#16A34A',t:'#fff'},
+ {id:'t5',name:'Tractament 5h',c:'#1E3A8A',t:'#fff'},
+ {id:'t2',name:'Tractament 2h',c:'#38BDF8',t:'#0C1A2B'},
+ {id:'t7',name:'Tractament 7h',c:'#9333EA',t:'#fff'}
+];
+const OPT=Object.fromEntries(OPTS.map(o=>[o.id,o]));
+const MES=['gener','febrer','març','abril','maig','juny','juliol','agost','setembre','octubre','novembre','desembre'];
+const DIA=['diumenge','dilluns','dimarts','dimecres','dijous','divendres','dissabte'];
+const KEY='calendaCarloMagno.v1';
+const FIRST={y:2026,m:10},LAST={y:2027,m:11};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const keyOf=(y,m,d)=>y+'-'+pad(m+1)+'-'+pad(d);
+const parse=k=>{const[a,b,c]=k.split('-').map(Number);return new Date(a,b-1,c)};
+const de=w=>/^[aeiouàèéíòóú]/i.test(w)?"d'"+w:'de '+w;
+const longDate=k=>{const d=parse(k);const s=DIA[d.getDay()]+', '+d.getDate()+' '+de(MES[d.getMonth()])+' de '+d.getFullYear();return s[0].toUpperCase()+s.slice(1)};
+const shortDate=k=>{const d=parse(k);return pad(d.getDate())+'/'+pad(d.getMonth()+1)+'/'+d.getFullYear()};
+const monthLabel=(y,m)=>MES[m][0].toUpperCase()+MES[m].slice(1)+' '+y;
+const now=new Date();const todayKey=keyOf(now.getFullYear(),now.getMonth(),now.getDate());
+
+/* ---- dades ---- */
+let data={days:{}};
+let canStore=true;
+try{const raw=localStorage.getItem(KEY);if(raw){const p=JSON.parse(raw);if(p&&p.days)data=p}}catch(e){canStore=false}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(data));return true}catch(e){canStore=false;return false}};
+const getDay=k=>data.days[k]||{o:[],n:''};
+const setDay=(k,v)=>{const o=OPTS.map(x=>x.id).filter(id=>v.o.includes(id));if(!o.length&&!v.n.trim())delete data.days[k];else data.days[k]={o,n:v.n};save()};
+
+/* ---- toast ---- */
+let tt;const toast=msg=>{const t=$('toast');t.textContent=msg;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,2800)};
+
+/* ---- calendari ---- */
+const clampYM=(y,m)=>{const v=y*12+m,a=FIRST.y*12+FIRST.m,b=LAST.y*12+LAST.m;const c=Math.min(b,Math.max(a,v));return{y:Math.floor(c/12),m:c%12}};
+let cur=clampYM(now.getFullYear(),now.getMonth());
+const sel=$('month');
+for(let v=FIRST.y*12+FIRST.m;v<=LAST.y*12+LAST.m;v++){const y=Math.floor(v/12),m=v%12;const o=document.createElement('option');o.value=v;o.textContent=monthLabel(y,m);sel.appendChild(o)}
+function renderCal(){
+ const {y,m}=cur;sel.value=y*12+m;
+ $('prev').disabled=(y*12+m)<=FIRST.y*12+FIRST.m;$('next').disabled=(y*12+m)>=LAST.y*12+LAST.m;
+ const lead=(new Date(y,m,1).getDay()+6)%7,n=new Date(y,m+1,0).getDate();
+ let h='';for(let i=0;i<lead;i++)h+='<div class="day empty" aria-hidden="true"></div>';
+ for(let d=1;d<=n;d++){
+  const k=keyOf(y,m,d),v=data.days[k];const has=v&&v.o.length,noted=v&&v.n&&v.n.trim();
+  const dots=has?'<div class="dots">'+v.o.map(id=>'<span class="dot" style="background:'+OPT[id].c+'"></span>').join('')+'</div>':'';
+  const lbl=longDate(k)+(has?'. Marcat: '+v.o.map(id=>OPT[id].name).join(', '):'')+(noted?'. Té anotació':'');
+  h+='<button class="day'+(k===todayKey?' today':'')+(has?' has':'')+(noted?' noted':'')+'" data-k="'+k+'" aria-label="'+esc(lbl)+'"><span>'+d+'</span>'+dots+'</button>';
+ }
+ $('grid').innerHTML=h;
+}
+const shift=dm=>{const v=cur.y*12+cur.m+dm;cur=clampYM(Math.floor(v/12),v%12);renderCal()};
+$('prev').onclick=()=>shift(-1);$('next').onclick=()=>shift(1);
+sel.onchange=()=>{const v=+sel.value;cur={y:Math.floor(v/12),m:v%12};renderCal()};
+$('goToday').onclick=()=>{cur=clampYM(now.getFullYear(),now.getMonth());renderCal();toast('Avui és '+longDate(todayKey).toLowerCase())};
+$('grid').onclick=e=>{const b=e.target.closest('.day[data-k]');if(b)openDay(b.dataset.k)};
+$('legend').innerHTML=OPTS.map(o=>'<div><span class="sw" style="background:'+o.c+'"></span>'+esc(o.name)+'</div>').join('')+'<div><span class="sw note"></span>Té anotació</div>';
+
+/* ---- fitxa del dia ---- */
+let openKey=null,lastFocus=null,pushed=false;
+const check='<svg viewBox="0 0 24 24" fill="none" stroke="#2B2118" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
+function renderOpts(){const v=getDay(openKey);$('opts').innerHTML=OPTS.map(o=>{const on=v.o.includes(o.id);return '<button class="opt" data-id="'+o.id+'" aria-pressed="'+on+'" style="--c:'+o.c+';--t:'+o.t+'"><span class="box">'+check+'</span><span>'+esc(o.name)+'</span><span class="st">'+(on?'Marcat':'')+'</span></button>'}).join('')}
+function openDay(k){
+ openKey=k;lastFocus=document.activeElement;
+ $('sheetTitle').textContent=longDate(k);$('note').value=getDay(k).n;$('saved').textContent='';$('clearConfirm').innerHTML='';
+ renderOpts();$('sheet').hidden=false;$('sheet').scrollTop=0;document.body.style.overflow='hidden';
+ try{history.pushState({day:k},'');pushed=true}catch(e){pushed=false}
+ $('close').focus();
+}
+function closeDay(fromPop){
+ if($('sheet').hidden)return;
+ commitNote();$('sheet').hidden=true;document.body.style.overflow='';openKey=null;renderCal();
+ if(!fromPop&&pushed){pushed=false;try{history.back()}catch(e){}}
+ if(lastFocus&&lastFocus.focus)try{lastFocus.focus()}catch(e){}
+}
+window.addEventListener('popstate',()=>{pushed=false;closeDay(true)});
+$('opts').onclick=e=>{const b=e.target.closest('.opt');if(!b)return;const v=getDay(openKey);const id=b.dataset.id;const o=v.o.includes(id)?v.o.filter(x=>x!==id):[...v.o,id];setDay(openKey,{o,n:$('note').value});renderOpts();flashSaved()};
+let nt;function commitNote(){if(!openKey)return;const v=getDay(openKey);if(v.n!==$('note').value)setDay(openKey,{o:v.o,n:$('note').value})}
+$('note').oninput=()=>{clearTimeout(nt);nt=setTimeout(()=>{commitNote();flashSaved()},500)};
+const flashSaved=()=>{$('saved').textContent=canStore?'Guardat':'Atenció: aquest navegador no deixa guardar les dades'};
+$('close').onclick=()=>closeDay();$('done').onclick=()=>closeDay();
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('sheet').hidden)closeDay()});
+$('clearDay').onclick=()=>{$('clearConfirm').innerHTML='<div class="confirm"><p>Segur que vols esborrar totes les marques i l\'anotació d\'aquest dia?</p><div class="row2"><button class="btn danger" id="cdYes">Sí, esborrar</button><button class="btn" id="cdNo">No</button></div></div>';
+ $('cdYes').onclick=()=>{delete data.days[openKey];save();$('note').value='';renderOpts();$('clearConfirm').innerHTML='';toast('Dia esborrat')};
+ $('cdNo').onclick=()=>$('clearConfirm').innerHTML=''};
+
+/* ---- pestanyes ---- */
+const tabs=[...document.querySelectorAll('.tab')];
+function show(v){tabs.forEach(t=>t.setAttribute('aria-selected',t.dataset.v===v));['vCal','vSummary','vBackup'].forEach(id=>$(id).hidden=id!==v);if(v==='vBackup')renderStats();window.scrollTo(0,0)}
+tabs.forEach(t=>t.onclick=()=>show(t.dataset.v));
+
+/* ---- resum ---- */
+const inRange=k=>k>='2026-11-01'&&k<='2027-12-31';
+$('dFrom').value='2026-11-01';$('dTo').value=inRange(todayKey)?todayKey:'2027-12-31';
+let summaryText='';
+function generate(){
+ let a=$('dFrom').value,b=$('dTo').value;
+ if(!a||!b){toast('Tria les dues dates');return}
+ if(a>b){[a,b]=[b,a];$('dFrom').value=a;$('dTo').value=b}
+ const keys=Object.keys(data.days).filter(k=>k>=a&&k<=b).sort();
+ const cnt=Object.fromEntries(OPTS.map(o=>[o.id,0]));keys.forEach(k=>data.days[k].o.forEach(id=>cnt[id]++));
+ const max=Math.max(1,...Object.values(cnt));
+ let h='<div class="print-only"><h2>CALENDA CARLO MAGNO</h2></div>';
+ h+='<div class="card"><h2 style="font-size:21px;margin-top:0">Del '+shortDate(a)+' al '+shortDate(b)+'</h2><p class="total">'+keys.length+(keys.length===1?' dia amb registres':' dies amb registres')+'</p>';
+ h+=OPTS.map(o=>'<div class="count"><span class="sw" style="background:'+o.c+';width:28px;height:28px"></span><span class="nm">'+esc(o.name)+'</span><span class="n">'+cnt[o.id]+'</span><span class="bar"><i style="width:'+(cnt[o.id]/max*100)+'%;background:'+o.c+'"></i></span></div>').join('')+'</div>';
+ h+='<div class="card noprint"><div class="stack"><button class="btn primary block" id="share">Compartir per WhatsApp</button><div class="row2"><button class="btn" id="copy">Copiar text</button><button class="btn" id="print">Imprimir / PDF</button></div></div></div>';
+ h+='<div class="card"><h2 style="font-size:21px;margin-top:0">Detall dia per dia</h2>';
+ h+=keys.length?keys.map(k=>{const v=data.days[k];return '<div class="entry"><h3>'+esc(longDate(k))+'</h3><div class="chips">'+v.o.map(id=>'<span class="chip" style="background:'+OPT[id].c+';color:'+OPT[id].t+'">'+esc(OPT[id].name)+'</span>').join('')+'</div>'+(v.n&&v.n.trim()?'<p><b>Anotació:</b> '+esc(v.n.trim())+'</p>':'')+'</div>'}).join(''):'<p class="empty-msg">No hi ha cap dia marcat ni cap anotació en aquest interval.</p>';
+ h+='</div>';
+ $('result').innerHTML=h;
+ let t='CALENDA CARLO MAGNO\nResum del '+shortDate(a)+' al '+shortDate(b)+'\n\nRECOMPTE\n'+OPTS.map(o=>'- '+o.name+': '+cnt[o.id]).join('\n')+'\n\nDETALL\n';
+ t+=keys.length?keys.map(k=>{const v=data.days[k];return '* '+longDate(k)+(v.o.length?'\n  '+v.o.map(id=>OPT[id].name).join(', '):'')+(v.n&&v.n.trim()?'\n  Anotació: '+v.n.trim():'')}).join('\n\n'):'(Cap registre)';
+ summaryText=t;
+ $('share').onclick=share;$('copy').onclick=()=>copyText(summaryText,'Resum copiat. Ja el pots enganxar al WhatsApp.');$('print').onclick=()=>{try{window.print()}catch(e){toast('No es pot imprimir des d\'aquí')}};
+ $('result').scrollIntoView({behavior:'smooth',block:'start'});
+}
+$('gen').onclick=generate;
+async function share(){
+ if(navigator.share){try{await navigator.share({title:'Calenda Carlo Magno',text:summaryText});return}catch(e){if(e&&e.name==='AbortError')return}}
+ const a=document.createElement('a');a.href='https://wa.me/?text='+encodeURIComponent(summaryText);a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove();
+ copyText(summaryText,'També s\'ha copiat el text per si de cas.');
+}
+async function copyText(t,msg){
+ try{await navigator.clipboard.writeText(t);toast(msg);return}catch(e){}
+ const ta=document.createElement('textarea');ta.value=t;ta.setAttribute('readonly','');ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();
+ let ok=false;try{ok=document.execCommand('copy')}catch(e){}ta.remove();
+ toast(ok?msg:'No s\'ha pogut copiar automàticament');
+}
+
+/* ---- còpia de seguretat ---- */
+function renderStats(){const n=Object.keys(data.days).length;$('stats').textContent=n?'Ara hi ha '+n+(n===1?' dia':' dies')+' amb informació guardada.':'Encara no hi ha cap dia amb informació.';if(!canStore)$('stats').textContent+=' Atenció: aquest navegador no deixa guardar les dades.'}
+const backupJson=()=>JSON.stringify({app:'Calenda Carlo Magno',versio:1,data:new Date().toISOString(),days:data.days},null,1);
+let dlCap=null;
+try{if(window.claude&&window.claude.use)window.claude.use('downloads').then(d=>{dlCap=d}).catch(()=>{})}catch(e){}
+$('dl').onclick=async()=>{
+ if(dlCap){try{await dlCap.save({filename:'calenda-carlo-magno-'+todayKey+'.json',data:backupJson()});toast('Còpia descarregada')}catch(e){if(!e||e.code!=='declined')toast('No s\'ha pogut descarregar. Fes servir «Copiar el text de la còpia».')}return}
+ const blob=new Blob([backupJson()],{type:'application/json'});const url=URL.createObjectURL(blob);
+ const a=document.createElement('a');a.href=url;a.download='calenda-carlo-magno-'+todayKey+'.json';document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),4000);toast('Còpia descarregada');
+};
+$('copyJson').onclick=()=>copyText(backupJson(),'Text de la còpia copiat');
+$('restoreBtn').onclick=()=>$('file').click();
+$('file').onchange=()=>{
+ const f=$('file').files[0];if(!f)return;const r=new FileReader();
+ r.onload=()=>{
+  let p;try{p=JSON.parse(r.result)}catch(e){toast('Aquest fitxer no és una còpia vàlida');return}
+  const days=p&&p.days;if(!days||typeof days!=='object'){toast('Aquest fitxer no és una còpia vàlida');return}
+  const clean={};Object.keys(days).forEach(k=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(k))return;const v=days[k]||{};const o=Array.isArray(v.o)?v.o.filter(id=>OPT[id]):[];const n=typeof v.n==='string'?v.n:'';if(o.length||n.trim())clean[k]={o,n}});
+  const n=Object.keys(clean).length;
+  $('confirmBox').innerHTML='<div class="confirm"><p>La còpia té <b>'+n+(n===1?' dia':' dies')+'</b> amb informació. Si la restaures, <b>substituirà</b> el que hi ha ara en aquest mòbil.</p><div class="row2"><button class="btn primary" id="rsYes">Sí, restaurar</button><button class="btn" id="rsNo">Cancel·lar</button></div></div>';
+  $('rsYes').onclick=()=>{data={days:clean};save();$('confirmBox').innerHTML='';renderCal();renderStats();toast('Còpia restaurada')};
+  $('rsNo').onclick=()=>{$('confirmBox').innerHTML=''};
+ };
+ r.readAsText(f);$('file').value='';
+};
+
+/* ---- mode sense connexió ---- */
+if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+
+renderCal();
+if(!canStore)toast('Atenció: aquest navegador no deixa guardar les dades');
+}
+</script>
+</body>
+</html>
