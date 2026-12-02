@@ -167,8 +167,8 @@ details summary{font-weight:800;font-size:19px;min-height:48px;display:flex;alig
   <h2>Extracció / Resum</h2>
   <div class="card noprint">
    <div class="dates">
-    <div><label for="dFrom">Data d'inici</label><input type="date" id="dFrom" min="2026-11-01" max="2027-12-31"></div>
-    <div><label for="dTo">Data de fi</label><input type="date" id="dTo" min="2026-11-01" max="2027-12-31"></div>
+    <div><label for="dFrom">Data d'inici</label><input type="date" id="dFrom" min="2026-01-01" max="2027-12-31"></div>
+    <div><label for="dTo">Data de fi</label><input type="date" id="dTo" min="2026-01-01" max="2027-12-31"></div>
    </div>
    <button class="btn primary block" id="gen" style="margin-top:16px">Generar resum</button>
   </div>
@@ -248,7 +248,7 @@ const OPT=Object.fromEntries(OPTS.map(o=>[o.id,o]));
 const MES=['gener','febrer','març','abril','maig','juny','juliol','agost','setembre','octubre','novembre','desembre'];
 const DIA=['diumenge','dilluns','dimarts','dimecres','dijous','divendres','dissabte'];
 const KEY='calendaCarloMagno.v1';
-const FIRST={y:2026,m:10},LAST={y:2027,m:11};
+const FIRST={y:2026,m:0},LAST={y:2027,m:11};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -330,8 +330,8 @@ function show(v){tabs.forEach(t=>t.setAttribute('aria-selected',t.dataset.v===v)
 tabs.forEach(t=>t.onclick=()=>show(t.dataset.v));
 
 /* ---- resum ---- */
-const inRange=k=>k>='2026-11-01'&&k<='2027-12-31';
-$('dFrom').value='2026-11-01';$('dTo').value=inRange(todayKey)?todayKey:'2027-12-31';
+const inRange=k=>k>='2026-01-01'&&k<='2027-12-31';
+$('dFrom').value='2026-01-01';$('dTo').value=inRange(todayKey)?todayKey:'2027-12-31';
 let summaryText='';
 function generate(){
  let a=$('dFrom').value,b=$('dTo').value;
