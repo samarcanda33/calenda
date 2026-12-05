@@ -120,6 +120,14 @@ input[type=date]{display:block;width:100%;min-height:56px;border:2px solid var(-
 .empty-msg{color:var(--soft);font-size:18px;text-align:center;padding:12px}
 .total{font-size:18px;margin:0 0 6px;color:var(--soft)}
 /* backup */
+.fld{display:block;width:100%;min-height:56px;border:2px solid var(--line);border-radius:14px;padding:8px 12px;font-size:17px;background:#fff;margin:6px 0 12px}
+.fld:focus-visible{outline:3px solid #2563EB;outline-offset:2px}
+.ok{color:#15803D;font-weight:700}.ko{color:#B91C1C;font-weight:700}
+.robar{background:#1E3A8A;color:#fff;font-size:17px;font-weight:700}
+.robar .wrap{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-top:8px;padding-bottom:8px}
+.robar span{flex:1 1 200px}.robar button{min-height:44px;font-size:17px;padding:6px 14px;border-radius:12px;border:0;background:#fff;color:#1E3A8A;font-weight:800}
+body.ro .rw{display:none!important}
+.hrow input[readonly]{border-color:transparent}
 .confirm{border:2px solid #F59E0B;background:#FFFBEB;border-radius:14px;padding:14px;margin-top:12px}
 .confirm p{margin:0 0 12px}
 .row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -148,6 +156,7 @@ details summary{font-weight:800;font-size:19px;min-height:48px;display:flex;alig
   <h1>CALENDA CARLO MAGNO</h1>
  </div>
 </header>
+<div class="robar noprint" id="roBar" hidden><div class="wrap"><span id="roTxt">Mode lectura</span><button id="roRefresh">Actualitzar</button></div></div>
 
 <main>
  <!-- CALENDARI -->
@@ -189,7 +198,7 @@ details summary{font-weight:800;font-size:19px;min-height:48px;display:flex;alig
    <p class="hint">Les dades es guarden soles en aquest mòbil. Fes una còpia de tant en tant i envia-la per WhatsApp o guarda-la al núvol.</p>
    <div class="stack">
     <button class="btn primary block" id="dl">Descarregar còpia (fitxer JSON)</button>
-    <button class="btn block" id="restoreBtn">Restaurar còpia</button>
+    <button class="btn block rw" id="restoreBtn">Restaurar còpia</button>
     <input type="file" id="file" accept=".json,application/json" hidden>
    </div>
    <div id="confirmBox"></div>
@@ -199,6 +208,14 @@ details summary{font-weight:800;font-size:19px;min-height:48px;display:flex;alig
     <p class="hint">Copia aquest text i guarda'l en una nota o envia'l per WhatsApp. Per restaurar-lo, desa'l com a fitxer acabat en .json.</p>
     <button class="btn block" id="copyJson">Copiar el text de la còpia</button>
    </details>
+  </div>
+  <div class="card" id="avisosCard">
+   <h2 style="font-size:20px;margin-top:0">Avisos per correu i mòbil</h2>
+   <p class="hint">A l'ordinador: cada canvi s'envia al servei d'avisos, que manda un correu recordatori 2 dies abans de cada dia marcat. Al mòbil: posa la mateixa adreça i tria «Només lectura» per veure el calendari de l'ordinador sense poder-lo canviar.</p>
+   <label for="avUrl" style="font-weight:700">Adreça del servei d'avisos</label>
+   <input id="avUrl" class="fld" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://script.google.com/macros/s/.../exec">
+   <div class="stack"><button class="btn primary block" id="avSave">Desar (aquest ordinador edita)</button><div class="row2"><button class="btn" id="avRead">Només lectura</button><button class="btn" id="avOff">Desactivar</button></div></div>
+   <p class="hint" id="avStatus" style="margin:12px 0 0" aria-live="polite"></p>
   </div>
   <div class="card">
    <h2 style="font-size:20px;margin-top:0">Instal·lar-la al mòbil</h2>
@@ -226,14 +243,14 @@ details summary{font-weight:800;font-size:19px;min-height:48px;display:flex;alig
   <div class="ttl" id="sheetTitle"></div>
  </div></div>
  <div class="body wrap">
-  <p class="hint">Toca per marcar o desmarcar. Es guarda sol.</p>
+  <p class="hint" id="sheetHint">Toca per marcar o desmarcar. Es guarda sol.</p>
   <div class="opts" id="opts"></div>
   <label class="big" for="note">Anotacions del dia</label>
   <textarea id="note" placeholder="Símptomes, indicacions del metge, comentaris..."></textarea>
   <div class="saved" id="saved" aria-live="polite"></div>
   <div class="stack" style="margin-top:12px">
    <button class="btn primary block" id="done">Fet, tornar al calendari</button>
-   <button class="btn danger block" id="clearDay">Esborrar aquest dia</button>
+   <button class="btn danger block rw" id="clearDay">Esborrar aquest dia</button>
    <div id="clearConfirm"></div>
   </div>
  </div>
@@ -277,8 +294,12 @@ const now=new Date();const todayKey=keyOf(now.getFullYear(),now.getMonth(),now.g
 /* ---- dades ---- */
 let data={days:{}};
 let canStore=true;
-try{const raw=localStorage.getItem(KEY);if(raw){const p=JSON.parse(raw);if(p&&p.days)data=p}}catch(e){canStore=false}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(data));return true}catch(e){canStore=false;return false}};
+const AKEY='calendaCarloMagno.avisos',RKEY='calendaCarloMagno.lectura';
+let av={url:'',mode:'',last:''};
+try{const r=localStorage.getItem(AKEY);if(r){const p=JSON.parse(r);if(p&&typeof p.url==='string')av=Object.assign(av,p)}}catch(e){}
+const RO=()=>av.mode==='read'&&!!av.url;
+try{const raw=localStorage.getItem(RO()?RKEY:KEY);if(raw){const p=JSON.parse(raw);if(p&&p.days)data=p}}catch(e){canStore=false}
+const save=()=>{if(RO())return false;queueSync();try{localStorage.setItem(KEY,JSON.stringify(data));return true}catch(e){canStore=false;return false}};
 const getDay=k=>data.days[k]||{o:[],n:'',h:{}};
 const setDay=(k,v)=>{const o=ALL.map(x=>x.id).filter(id=>v.o.includes(id));const h={};const vh=v.h||{};o.forEach(id=>{if(vh[id]&&String(vh[id]).trim())h[id]=String(vh[id]).trim()});if(!o.length&&!v.n.trim())delete data.days[k];else{const d={o,n:v.n};if(Object.keys(h).length)d.h=h;data.days[k]=d}save()};
 
@@ -313,7 +334,7 @@ $('legend').innerHTML=OPTS.map(o=>'<div><span class="sw" style="background:'+o.c
 /* ---- fitxa del dia ---- */
 let openKey=null,lastFocus=null,pushed=false;
 const check='<svg viewBox="0 0 24 24" fill="none" stroke="#2B2118" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
-function renderOpts(){const v=getDay(openKey);const list=[...OPTS,...OLD.filter(o=>v.o.includes(o.id))];$('opts').innerHTML=list.map(o=>{const on=v.o.includes(o.id);const hv=(v.h&&v.h[o.id])||'';return '<div class="optw'+(on?' on':'')+'" style="--c:'+o.c+';--t:'+o.t+'"><button class="opt" data-id="'+o.id+'" aria-pressed="'+on+'"><span class="box">'+check+'</span><span>'+esc(o.name)+'</span><span class="st">'+(on?'Marcat':'')+'</span></button>'+(on?'<div class="hrow"><label for="h_'+o.id+'">Hora:</label><input id="h_'+o.id+'" class="hin" data-id="'+o.id+'" type="text" inputmode="decimal" autocomplete="off" maxlength="8" placeholder="ex. 8:20" value="'+esc(hv)+'"><span class="hh">h</span></div>':'')+'</div>'}).join('')}
+function renderOpts(){const v=getDay(openKey);const list=[...OPTS,...OLD.filter(o=>v.o.includes(o.id))];$('opts').innerHTML=list.map(o=>{const on=v.o.includes(o.id);const hv=(v.h&&v.h[o.id])||'';return '<div class="optw'+(on?' on':'')+'" style="--c:'+o.c+';--t:'+o.t+'"><button class="opt" data-id="'+o.id+'" aria-pressed="'+on+'"><span class="box">'+check+'</span><span>'+esc(o.name)+'</span><span class="st">'+(on?'Marcat':'')+'</span></button>'+(on?'<div class="hrow"><label for="h_'+o.id+'">Hora:</label><input id="h_'+o.id+'" class="hin" data-id="'+o.id+'" type="text" inputmode="decimal" autocomplete="off" maxlength="8" placeholder="ex. 8:20" value="'+esc(hv)+'"'+(RO()?' readonly':'')+'><span class="hh">h</span></div>':'')+'</div>'}).join('')}
 function openDay(k){
  openKey=k;lastFocus=document.activeElement;
  $('sheetTitle').textContent=longDate(k);$('note').value=getDay(k).n;$('saved').textContent='';$('clearConfirm').innerHTML='';
@@ -328,12 +349,12 @@ function closeDay(fromPop){
  if(lastFocus&&lastFocus.focus)try{lastFocus.focus()}catch(e){}
 }
 window.addEventListener('popstate',()=>{pushed=false;closeDay(true)});
-$('opts').onclick=e=>{const b=e.target.closest('.opt');if(!b)return;commitHours();const v=getDay(openKey);const id=b.dataset.id;const adding=!v.o.includes(id);const o=adding?[...v.o,id]:v.o.filter(x=>x!==id);setDay(openKey,{o,n:$('note').value,h:v.h});renderOpts();flashSaved();if(adding){const i=$('h_'+id);if(i)i.scrollIntoView({block:'nearest'})}};
+$('opts').onclick=e=>{const b=e.target.closest('.opt');if(!b||RO())return;commitHours();const v=getDay(openKey);const id=b.dataset.id;const adding=!v.o.includes(id);const o=adding?[...v.o,id]:v.o.filter(x=>x!==id);setDay(openKey,{o,n:$('note').value,h:v.h});renderOpts();flashSaved();if(adding){const i=$('h_'+id);if(i)i.scrollIntoView({block:'nearest'})}};
 const setH=(id,val)=>{const v=getDay(openKey);const h=Object.assign({},v.h||{});h[id]=val;setDay(openKey,{o:v.o,n:$('note').value,h});flashSaved()};
 let ht;$('opts').addEventListener('input',e=>{const i=e.target.closest('.hin');if(!i)return;clearTimeout(ht);ht=setTimeout(()=>setH(i.dataset.id,i.value),400)});
 $('opts').addEventListener('change',e=>{const i=e.target.closest('.hin');if(!i)return;clearTimeout(ht);i.value=normH(i.value);setH(i.dataset.id,i.value)});
-let nt;function commitNote(){if(!openKey)return;const v=getDay(openKey);if(v.n!==$('note').value)setDay(openKey,{o:v.o,n:$('note').value,h:v.h})}
-function commitHours(){if(!openKey)return;clearTimeout(ht);const v=getDay(openKey);const h=Object.assign({},v.h||{});document.querySelectorAll('#opts .hin').forEach(i=>{h[i.dataset.id]=normH(i.value)});setDay(openKey,{o:v.o,n:$('note').value,h})}
+let nt;function commitNote(){if(!openKey||RO())return;const v=getDay(openKey);if(v.n!==$('note').value)setDay(openKey,{o:v.o,n:$('note').value,h:v.h})}
+function commitHours(){if(!openKey||RO())return;clearTimeout(ht);const v=getDay(openKey);const h=Object.assign({},v.h||{});document.querySelectorAll('#opts .hin').forEach(i=>{h[i.dataset.id]=normH(i.value)});setDay(openKey,{o:v.o,n:$('note').value,h})}
 $('note').oninput=()=>{clearTimeout(nt);nt=setTimeout(()=>{commitNote();flashSaved()},500)};
 const flashSaved=()=>{$('saved').textContent=canStore?'Guardat':'Atenció: aquest navegador no deixa guardar les dades'};
 $('close').onclick=()=>closeDay();$('done').onclick=()=>closeDay();
@@ -386,6 +407,47 @@ async function copyText(t,msg){
  toast(ok?msg:'No s\'ha pogut copiar automàticament');
 }
 
+/* ---- avisos per correu i mode lectura ---- */
+const saveAv=()=>{try{localStorage.setItem(AKEY,JSON.stringify(av))}catch(e){}};
+const validUrl=u=>/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u);
+const fmtT=iso=>{try{return new Date(iso).toLocaleString('ca-ES',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})}catch(e){return ''}};
+function avStatus(msg,cls){const el=$('avStatus');if(msg){el.innerHTML='<span class="'+(cls||'')+'">'+esc(msg)+'</span>';return}
+ if(!av.url){el.textContent='Desactivat: les dades només es guarden en aquest aparell.';return}
+ el.innerHTML=RO()?'<span class="ok">Mode lectura activat.</span>'+(av.last?' Dades de l\'ordinador del '+esc(fmtT(av.last))+'.':''):'<span class="ok">Avisos activats.</span>'+(av.last?' Última actualització enviada: '+esc(fmtT(av.last))+'.':'')}
+function applyMode(){document.body.classList.toggle('ro',RO());$('roBar').hidden=!RO();$('sheetHint').textContent=RO()?'Mode lectura: només es pot consultar.':'Toca per marcar o desmarcar. Es guarda sol.';$('note').readOnly=RO();
+ $('roTxt').textContent='Mode lectura'+(av.last?' · dades del '+fmtT(av.last):'')}
+function payload(){const noms={};ALL.forEach(o=>noms[o.id]=o.name);return JSON.stringify({app:'calenda',noms,days:data.days})}
+let syncT;function queueSync(){if(!av.url||RO())return;clearTimeout(syncT);syncT=setTimeout(()=>syncNow(false),2500)}
+async function syncNow(loud){
+ if(!av.url||RO())return false;
+ try{await fetch(av.url,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:payload()});av.last=new Date().toISOString();saveAv();avStatus();if(loud)toast('Dades enviades al servei d\'avisos');return true}
+ catch(e){avStatus('No s\'ha pogut connectar amb el servei d\'avisos. Es tornarà a provar quan hi hagi internet.','ko');if(loud)toast('Sense connexió amb el servei d\'avisos');return false}
+}
+async function pullNow(loud){
+ if(!RO())return false;
+ try{const r=await fetch(av.url,{cache:'no-store'});const p=await r.json();if(!p||p.app!=='calenda'||typeof p.days!=='object')throw 0;
+  const clean={};Object.keys(p.days).forEach(k=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(k))return;const v=p.days[k]||{};const o=Array.isArray(v.o)?v.o.filter(id=>OPT[id]):[];const n=typeof v.n==='string'?v.n:'';const h={};if(v.h&&typeof v.h==='object')o.forEach(id=>{if(typeof v.h[id]==='string'&&v.h[id])h[id]=v.h[id].slice(0,8)});if(o.length||n.trim()){clean[k]={o,n};if(Object.keys(h).length)clean[k].h=h}});
+  data={days:clean};try{localStorage.setItem(RKEY,JSON.stringify(data))}catch(e){}
+  av.last=p.actualitzat||new Date().toISOString();saveAv();applyMode();avStatus();renderCal();if(!$('vBackup').hidden)renderStats();if(loud)toast('Calendari actualitzat');return true}
+ catch(e){if(loud)toast('No s\'ha pogut actualitzar. Mira la connexió a internet.');return false}
+}
+function setAv(u,mode){
+ const wasRO=RO();av={url:u,mode:u?mode:'',last:''};saveAv();$('avUrl').value=u;
+ if(wasRO!==RO()){let raw=null;try{raw=localStorage.getItem(RO()?RKEY:KEY)}catch(e){}data={days:{}};try{const p=raw&&JSON.parse(raw);if(p&&p.days)data=p}catch(e){}renderCal()}
+ applyMode();avStatus();if(RO())pullNow(true);else if(u)syncNow(true);
+}
+$('avUrl').value=av.url;applyMode();avStatus();
+const readUrl=()=>{const u=$('avUrl').value.trim();if(!validUrl(u)){avStatus('Aquesta adreça no sembla correcta. Ha de començar per https://script.google.com/macros/s/ i acabar en /exec.','ko');return ''}return u};
+$('avSave').onclick=()=>{const u=readUrl();if(u)setAv(u,'edit')};
+$('avRead').onclick=()=>{const u=readUrl();if(u)setAv(u,'read')};
+$('avOff').onclick=()=>{setAv('','');toast('Desactivat en aquest aparell')};
+$('roRefresh').onclick=()=>pullNow(true);
+/* Enllaços de configuració d'un sol toc: #avisos=URL (ordinador) i #lectura=URL (mòbil) */
+try{const m=location.hash.match(/^#(avisos|lectura)=(.+)$/);if(m){const u=decodeURIComponent(m[2]);history.replaceState(null,'',location.pathname+location.search);if(validUrl(u)){setAv(u,m[1]==='lectura'?'read':'edit');toast(m[1]==='lectura'?'Mode lectura activat':'Avisos per correu activats')}}}catch(e){}
+if(RO())pullNow(false);else if(av.url&&navigator.onLine!==false)syncNow(false);
+window.addEventListener('online',()=>{if(RO())pullNow(false);else if(av.url)syncNow(false)});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&RO())pullNow(false)});
+
 /* ---- còpia de seguretat ---- */
 function renderStats(){const n=Object.keys(data.days).length;$('stats').textContent=n?'Ara hi ha '+n+(n===1?' dia':' dies')+' amb informació guardada.':'Encara no hi ha cap dia amb informació.';if(!canStore)$('stats').textContent+=' Atenció: aquest navegador no deixa guardar les dades.'}
 const backupJson=()=>JSON.stringify({app:'Calenda Carlo Magno',versio:1,data:new Date().toISOString(),days:data.days},null,1);
@@ -406,7 +468,7 @@ $('file').onchange=()=>{
   const days=p&&p.days;if(!days||typeof days!=='object'){toast('Aquest fitxer no és una còpia vàlida');return}
   const clean={};Object.keys(days).forEach(k=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(k))return;const v=days[k]||{};const o=Array.isArray(v.o)?v.o.filter(id=>OPT[id]):[];const n=typeof v.n==='string'?v.n:'';const h={};if(v.h&&typeof v.h==='object')o.forEach(id=>{if(typeof v.h[id]==='string'&&v.h[id].trim())h[id]=v.h[id].trim().slice(0,8)});if(o.length||n.trim()){clean[k]={o,n};if(Object.keys(h).length)clean[k].h=h}});
   const n=Object.keys(clean).length;
-  $('confirmBox').innerHTML='<div class="confirm"><p>La còpia té <b>'+n+(n===1?' dia':' dies')+'</b> amb informació. Si la restaures, <b>substituirà</b> el que hi ha ara en aquest mòbil.</p><div class="row2"><button class="btn primary" id="rsYes">Sí, restaurar</button><button class="btn" id="rsNo">Cancel·lar</button></div></div>';
+  $('confirmBox').innerHTML='<div class="confirm"><p>La còpia té <b>'+n+(n===1?' dia':' dies')+'</b> amb informació. Si la restaures, <b>substituirà</b> el que hi ha ara en aquest aparell.</p><div class="row2"><button class="btn primary" id="rsYes">Sí, restaurar</button><button class="btn" id="rsNo">Cancel·lar</button></div></div>';
   $('rsYes').onclick=()=>{data={days:clean};save();$('confirmBox').innerHTML='';renderCal();renderStats();toast('Còpia restaurada')};
   $('rsNo').onclick=()=>{$('confirmBox').innerHTML=''};
  };
