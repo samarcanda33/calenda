@@ -90,6 +90,13 @@ nav.tabs .wrap{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6p
 .opt[aria-pressed=true] .box{background:#fff}
 .opt[aria-pressed=true] .box svg{opacity:1}
 .opt .st{margin-left:auto;font-size:16px;font-weight:700;opacity:.9;white-space:nowrap}
+.optw{display:grid;gap:0}
+.optw.on .opt{border-bottom-left-radius:0;border-bottom-right-radius:0}
+.hrow{display:flex;align-items:center;gap:12px;padding:10px 14px;border:3px solid var(--c);border-top:0;border-radius:0 0 16px 16px;background:#fff}
+.hrow label{font-size:19px;font-weight:700}
+.hrow input{width:130px;min-height:52px;border:2px solid var(--line);border-radius:12px;padding:6px 10px;font-size:22px;font-weight:700;text-align:center;background:#fff}
+.hrow input:focus-visible{outline:3px solid #2563EB;outline-offset:2px}
+.hrow .hh{font-size:19px;font-weight:700}
 label.big{display:block;font-size:20px;font-weight:800;margin:20px 0 8px}
 textarea{width:100%;min-height:170px;border:2px solid var(--line);border-radius:14px;padding:14px;font-size:19px;line-height:1.5;background:#fff;resize:vertical}
 textarea:focus,input:focus,select:focus{outline:3px solid #2563EB;outline-offset:1px}
@@ -238,13 +245,20 @@ details summary{font-weight:800;font-size:19px;min-height:48px;display:flex;alig
 {
 const OPTS=[
  {id:'sang',name:'Analítica Control Sang',c:'#DC2626',t:'#fff'},
- {id:'orina',name:'Analítica Control Orina',c:'#EAB308',t:'#1C1917'},
  {id:'visita',name:'Visita Mèdica',c:'#16A34A',t:'#fff'},
  {id:'t5',name:'Tractament 5h',c:'#1E3A8A',t:'#fff'},
  {id:'t2',name:'Tractament 2h',c:'#38BDF8',t:'#0C1A2B'},
- {id:'t7',name:'Tractament 7h',c:'#9333EA',t:'#fff'}
+ {id:'t7',name:'Tractament 7h',c:'#9333EA',t:'#fff'},
+ {id:'altres',name:'Altres Proves',c:'#EA580C',t:'#fff'}
 ];
-const OPT=Object.fromEntries(OPTS.map(o=>[o.id,o]));
+/* Marques antigues que ja no es poden triar, però que es continuen mostrant si hi són */
+const OLD=[{id:'orina',name:'Analítica Control Orina',c:'#EAB308',t:'#1C1917'}];
+const ALL=[...OPTS,...OLD];
+const OPT=Object.fromEntries(ALL.map(o=>[o.id,o]));
+/* Hora escrita a mà: accepta 8:20, 8.20, 8,20, 820, 8h20, 8 20, 8 */
+const normH=s=>{s=String(s||'').trim().toLowerCase().replace(/h$/,'');if(!s)return '';let m=s.match(/^(\d{1,2})\s*[:.,h' ]\s*(\d{1,2})$/)||s.match(/^(\d{1,2})(\d{2})$/);let h,mi;if(m){h=+m[1];mi=+m[2]}else if(/^\d{1,2}$/.test(s)){h=+s;mi=0}else return s;if(h>23||mi>59)return s;return h+':'+pad(mi)};
+const hTxt=(v,id)=>v.h&&v.h[id]?v.h[id]+'h':'';
+const nameH=(v,id)=>OPT[id].name+(hTxt(v,id)?' ('+hTxt(v,id)+')':'');
 const MES=['gener','febrer','març','abril','maig','juny','juliol','agost','setembre','octubre','novembre','desembre'];
 const DIA=['diumenge','dilluns','dimarts','dimecres','dijous','divendres','dissabte'];
 const KEY='calendaCarloMagno.v1';
@@ -265,8 +279,8 @@ let data={days:{}};
 let canStore=true;
 try{const raw=localStorage.getItem(KEY);if(raw){const p=JSON.parse(raw);if(p&&p.days)data=p}}catch(e){canStore=false}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(data));return true}catch(e){canStore=false;return false}};
-const getDay=k=>data.days[k]||{o:[],n:''};
-const setDay=(k,v)=>{const o=OPTS.map(x=>x.id).filter(id=>v.o.includes(id));if(!o.length&&!v.n.trim())delete data.days[k];else data.days[k]={o,n:v.n};save()};
+const getDay=k=>data.days[k]||{o:[],n:'',h:{}};
+const setDay=(k,v)=>{const o=ALL.map(x=>x.id).filter(id=>v.o.includes(id));const h={};const vh=v.h||{};o.forEach(id=>{if(vh[id]&&String(vh[id]).trim())h[id]=String(vh[id]).trim()});if(!o.length&&!v.n.trim())delete data.days[k];else{const d={o,n:v.n};if(Object.keys(h).length)d.h=h;data.days[k]=d}save()};
 
 /* ---- toast ---- */
 let tt;const toast=msg=>{const t=$('toast');t.textContent=msg;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,2800)};
@@ -284,7 +298,7 @@ function renderCal(){
  for(let d=1;d<=n;d++){
   const k=keyOf(y,m,d),v=data.days[k];const has=v&&v.o.length,noted=v&&v.n&&v.n.trim();
   const dots=has?'<div class="dots">'+v.o.map(id=>'<span class="dot" style="background:'+OPT[id].c+'"></span>').join('')+'</div>':'';
-  const lbl=longDate(k)+(has?'. Marcat: '+v.o.map(id=>OPT[id].name).join(', '):'')+(noted?'. Té anotació':'');
+  const lbl=longDate(k)+(has?'. Marcat: '+v.o.map(id=>nameH(v,id)).join(', '):'')+(noted?'. Té anotació':'');
   h+='<button class="day'+(k===todayKey?' today':'')+(has?' has':'')+(noted?' noted':'')+'" data-k="'+k+'" aria-label="'+esc(lbl)+'"><span>'+d+'</span>'+dots+'</button>';
  }
  $('grid').innerHTML=h;
@@ -299,7 +313,7 @@ $('legend').innerHTML=OPTS.map(o=>'<div><span class="sw" style="background:'+o.c
 /* ---- fitxa del dia ---- */
 let openKey=null,lastFocus=null,pushed=false;
 const check='<svg viewBox="0 0 24 24" fill="none" stroke="#2B2118" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
-function renderOpts(){const v=getDay(openKey);$('opts').innerHTML=OPTS.map(o=>{const on=v.o.includes(o.id);return '<button class="opt" data-id="'+o.id+'" aria-pressed="'+on+'" style="--c:'+o.c+';--t:'+o.t+'"><span class="box">'+check+'</span><span>'+esc(o.name)+'</span><span class="st">'+(on?'Marcat':'')+'</span></button>'}).join('')}
+function renderOpts(){const v=getDay(openKey);const list=[...OPTS,...OLD.filter(o=>v.o.includes(o.id))];$('opts').innerHTML=list.map(o=>{const on=v.o.includes(o.id);const hv=(v.h&&v.h[o.id])||'';return '<div class="optw'+(on?' on':'')+'" style="--c:'+o.c+';--t:'+o.t+'"><button class="opt" data-id="'+o.id+'" aria-pressed="'+on+'"><span class="box">'+check+'</span><span>'+esc(o.name)+'</span><span class="st">'+(on?'Marcat':'')+'</span></button>'+(on?'<div class="hrow"><label for="h_'+o.id+'">Hora:</label><input id="h_'+o.id+'" class="hin" data-id="'+o.id+'" type="text" inputmode="decimal" autocomplete="off" maxlength="8" placeholder="ex. 8:20" value="'+esc(hv)+'"><span class="hh">h</span></div>':'')+'</div>'}).join('')}
 function openDay(k){
  openKey=k;lastFocus=document.activeElement;
  $('sheetTitle').textContent=longDate(k);$('note').value=getDay(k).n;$('saved').textContent='';$('clearConfirm').innerHTML='';
@@ -309,13 +323,17 @@ function openDay(k){
 }
 function closeDay(fromPop){
  if($('sheet').hidden)return;
- commitNote();$('sheet').hidden=true;document.body.style.overflow='';openKey=null;renderCal();
+ commitHours();commitNote();$('sheet').hidden=true;document.body.style.overflow='';openKey=null;renderCal();
  if(!fromPop&&pushed){pushed=false;try{history.back()}catch(e){}}
  if(lastFocus&&lastFocus.focus)try{lastFocus.focus()}catch(e){}
 }
 window.addEventListener('popstate',()=>{pushed=false;closeDay(true)});
-$('opts').onclick=e=>{const b=e.target.closest('.opt');if(!b)return;const v=getDay(openKey);const id=b.dataset.id;const o=v.o.includes(id)?v.o.filter(x=>x!==id):[...v.o,id];setDay(openKey,{o,n:$('note').value});renderOpts();flashSaved()};
-let nt;function commitNote(){if(!openKey)return;const v=getDay(openKey);if(v.n!==$('note').value)setDay(openKey,{o:v.o,n:$('note').value})}
+$('opts').onclick=e=>{const b=e.target.closest('.opt');if(!b)return;commitHours();const v=getDay(openKey);const id=b.dataset.id;const adding=!v.o.includes(id);const o=adding?[...v.o,id]:v.o.filter(x=>x!==id);setDay(openKey,{o,n:$('note').value,h:v.h});renderOpts();flashSaved();if(adding){const i=$('h_'+id);if(i)i.scrollIntoView({block:'nearest'})}};
+const setH=(id,val)=>{const v=getDay(openKey);const h=Object.assign({},v.h||{});h[id]=val;setDay(openKey,{o:v.o,n:$('note').value,h});flashSaved()};
+let ht;$('opts').addEventListener('input',e=>{const i=e.target.closest('.hin');if(!i)return;clearTimeout(ht);ht=setTimeout(()=>setH(i.dataset.id,i.value),400)});
+$('opts').addEventListener('change',e=>{const i=e.target.closest('.hin');if(!i)return;clearTimeout(ht);i.value=normH(i.value);setH(i.dataset.id,i.value)});
+let nt;function commitNote(){if(!openKey)return;const v=getDay(openKey);if(v.n!==$('note').value)setDay(openKey,{o:v.o,n:$('note').value,h:v.h})}
+function commitHours(){if(!openKey)return;clearTimeout(ht);const v=getDay(openKey);const h=Object.assign({},v.h||{});document.querySelectorAll('#opts .hin').forEach(i=>{h[i.dataset.id]=normH(i.value)});setDay(openKey,{o:v.o,n:$('note').value,h})}
 $('note').oninput=()=>{clearTimeout(nt);nt=setTimeout(()=>{commitNote();flashSaved()},500)};
 const flashSaved=()=>{$('saved').textContent=canStore?'Guardat':'Atenció: aquest navegador no deixa guardar les dades'};
 $('close').onclick=()=>closeDay();$('done').onclick=()=>closeDay();
@@ -338,18 +356,19 @@ function generate(){
  if(!a||!b){toast('Tria les dues dates');return}
  if(a>b){[a,b]=[b,a];$('dFrom').value=a;$('dTo').value=b}
  const keys=Object.keys(data.days).filter(k=>k>=a&&k<=b).sort();
- const cnt=Object.fromEntries(OPTS.map(o=>[o.id,0]));keys.forEach(k=>data.days[k].o.forEach(id=>cnt[id]++));
+ const cnt=Object.fromEntries(ALL.map(o=>[o.id,0]));keys.forEach(k=>data.days[k].o.forEach(id=>cnt[id]++));
  const max=Math.max(1,...Object.values(cnt));
+ const SHOW=[...OPTS,...OLD.filter(o=>cnt[o.id]>0)];
  let h='<div class="print-only"><h2>CALENDA CARLO MAGNO</h2></div>';
  h+='<div class="card"><h2 style="font-size:21px;margin-top:0">Del '+shortDate(a)+' al '+shortDate(b)+'</h2><p class="total">'+keys.length+(keys.length===1?' dia amb registres':' dies amb registres')+'</p>';
- h+=OPTS.map(o=>'<div class="count"><span class="sw" style="background:'+o.c+';width:28px;height:28px"></span><span class="nm">'+esc(o.name)+'</span><span class="n">'+cnt[o.id]+'</span><span class="bar"><i style="width:'+(cnt[o.id]/max*100)+'%;background:'+o.c+'"></i></span></div>').join('')+'</div>';
+ h+=SHOW.map(o=>'<div class="count"><span class="sw" style="background:'+o.c+';width:28px;height:28px"></span><span class="nm">'+esc(o.name)+'</span><span class="n">'+cnt[o.id]+'</span><span class="bar"><i style="width:'+(cnt[o.id]/max*100)+'%;background:'+o.c+'"></i></span></div>').join('')+'</div>';
  h+='<div class="card noprint"><div class="stack"><button class="btn primary block" id="share">Compartir per WhatsApp</button><div class="row2"><button class="btn" id="copy">Copiar text</button><button class="btn" id="print">Imprimir / PDF</button></div></div></div>';
  h+='<div class="card"><h2 style="font-size:21px;margin-top:0">Detall dia per dia</h2>';
- h+=keys.length?keys.map(k=>{const v=data.days[k];return '<div class="entry"><h3>'+esc(longDate(k))+'</h3><div class="chips">'+v.o.map(id=>'<span class="chip" style="background:'+OPT[id].c+';color:'+OPT[id].t+'">'+esc(OPT[id].name)+'</span>').join('')+'</div>'+(v.n&&v.n.trim()?'<p><b>Anotació:</b> '+esc(v.n.trim())+'</p>':'')+'</div>'}).join(''):'<p class="empty-msg">No hi ha cap dia marcat ni cap anotació en aquest interval.</p>';
+ h+=keys.length?keys.map(k=>{const v=data.days[k];return '<div class="entry"><h3>'+esc(longDate(k))+'</h3><div class="chips">'+v.o.map(id=>'<span class="chip" style="background:'+OPT[id].c+';color:'+OPT[id].t+'">'+esc(nameH(v,id))+'</span>').join('')+'</div>'+(v.n&&v.n.trim()?'<p><b>Anotació:</b> '+esc(v.n.trim())+'</p>':'')+'</div>'}).join(''):'<p class="empty-msg">No hi ha cap dia marcat ni cap anotació en aquest interval.</p>';
  h+='</div>';
  $('result').innerHTML=h;
- let t='CALENDA CARLO MAGNO\nResum del '+shortDate(a)+' al '+shortDate(b)+'\n\nRECOMPTE\n'+OPTS.map(o=>'- '+o.name+': '+cnt[o.id]).join('\n')+'\n\nDETALL\n';
- t+=keys.length?keys.map(k=>{const v=data.days[k];return '* '+longDate(k)+(v.o.length?'\n  '+v.o.map(id=>OPT[id].name).join(', '):'')+(v.n&&v.n.trim()?'\n  Anotació: '+v.n.trim():'')}).join('\n\n'):'(Cap registre)';
+ let t='CALENDA CARLO MAGNO\nResum del '+shortDate(a)+' al '+shortDate(b)+'\n\nRECOMPTE\n'+SHOW.map(o=>'- '+o.name+': '+cnt[o.id]).join('\n')+'\n\nDETALL\n';
+ t+=keys.length?keys.map(k=>{const v=data.days[k];return '* '+longDate(k)+(v.o.length?'\n  '+v.o.map(id=>nameH(v,id)).join(', '):'')+(v.n&&v.n.trim()?'\n  Anotació: '+v.n.trim():'')}).join('\n\n'):'(Cap registre)';
  summaryText=t;
  $('share').onclick=share;$('copy').onclick=()=>copyText(summaryText,'Resum copiat. Ja el pots enganxar al WhatsApp.');$('print').onclick=()=>{try{window.print()}catch(e){toast('No es pot imprimir des d\'aquí')}};
  $('result').scrollIntoView({behavior:'smooth',block:'start'});
@@ -385,7 +404,7 @@ $('file').onchange=()=>{
  r.onload=()=>{
   let p;try{p=JSON.parse(r.result)}catch(e){toast('Aquest fitxer no és una còpia vàlida');return}
   const days=p&&p.days;if(!days||typeof days!=='object'){toast('Aquest fitxer no és una còpia vàlida');return}
-  const clean={};Object.keys(days).forEach(k=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(k))return;const v=days[k]||{};const o=Array.isArray(v.o)?v.o.filter(id=>OPT[id]):[];const n=typeof v.n==='string'?v.n:'';if(o.length||n.trim())clean[k]={o,n}});
+  const clean={};Object.keys(days).forEach(k=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(k))return;const v=days[k]||{};const o=Array.isArray(v.o)?v.o.filter(id=>OPT[id]):[];const n=typeof v.n==='string'?v.n:'';const h={};if(v.h&&typeof v.h==='object')o.forEach(id=>{if(typeof v.h[id]==='string'&&v.h[id].trim())h[id]=v.h[id].trim().slice(0,8)});if(o.length||n.trim()){clean[k]={o,n};if(Object.keys(h).length)clean[k].h=h}});
   const n=Object.keys(clean).length;
   $('confirmBox').innerHTML='<div class="confirm"><p>La còpia té <b>'+n+(n===1?' dia':' dies')+'</b> amb informació. Si la restaures, <b>substituirà</b> el que hi ha ara en aquest mòbil.</p><div class="row2"><button class="btn primary" id="rsYes">Sí, restaurar</button><button class="btn" id="rsNo">Cancel·lar</button></div></div>';
   $('rsYes').onclick=()=>{data={days:clean};save();$('confirmBox').innerHTML='';renderCal();renderStats();toast('Còpia restaurada')};
