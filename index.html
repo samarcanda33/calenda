@@ -171,7 +171,7 @@ details summary{font-weight:800;font-size:19px;min-height:48px;display:flex;alig
    <div class="wk" aria-hidden="true"><div>Dl</div><div>Dt</div><div>Dc</div><div>Dj</div><div>Dv</div><div>Ds</div><div>Dg</div></div>
    <div class="grid" id="grid" role="grid"></div>
   </div>
-  <p class="hint" style="margin-top:12px">Toca un dia per marcar-hi opcions o escriure-hi una anotació.</p>
+  <p class="hint" id="calHint" style="margin-top:12px">Toca un dia per marcar-hi opcions o escriure-hi una anotació.</p>
   <div class="card">
    <h2 style="font-size:20px;margin-top:0">Llegenda</h2>
    <div class="legend" id="legend"></div>
@@ -180,7 +180,8 @@ details summary{font-weight:800;font-size:19px;min-height:48px;display:flex;alig
 
  <!-- RESUM -->
  <section class="view wrap" id="vSummary" hidden>
-  <h2>Extracció / Resum</h2>
+  <h2>Històric i resum</h2>
+  <div class="row2 noprint" style="margin-bottom:16px"><button class="btn" id="qPast">Històric fins avui</button><button class="btn" id="qNext">A partir d'avui</button></div>
   <div class="card noprint">
    <div class="dates">
     <div><label for="dFrom">Data d'inici</label><input type="date" id="dFrom" min="2026-01-01" max="2027-12-31"></div>
@@ -195,7 +196,7 @@ details summary{font-weight:800;font-size:19px;min-height:48px;display:flex;alig
  <section class="view wrap" id="vBackup" hidden>
   <h2>Còpia de seguretat</h2>
   <div class="card">
-   <p class="hint">Les dades es guarden soles en aquest mòbil. Fes una còpia de tant en tant i envia-la per WhatsApp o guarda-la al núvol.</p>
+   <p class="hint">Si aquest ordinador està connectat, el calendari es guarda sol a Google. També pots descarregar-ne una còpia quan vulguis.</p>
    <div class="stack">
     <button class="btn primary block" id="dl">Descarregar còpia (fitxer JSON)</button>
     <button class="btn block rw" id="restoreBtn">Restaurar còpia</button>
@@ -210,20 +211,14 @@ details summary{font-weight:800;font-size:19px;min-height:48px;display:flex;alig
    </details>
   </div>
   <div class="card" id="avisosCard">
-   <h2 style="font-size:20px;margin-top:0">Avisos per correu i mòbil</h2>
-   <p class="hint">A l'ordinador: cada canvi s'envia al servei d'avisos, que manda un correu recordatori 2 dies abans de cada dia marcat. Al mòbil: posa la mateixa adreça i tria «Només lectura» per veure el calendari de l'ordinador sense poder-lo canviar.</p>
-   <label for="avUrl" style="font-weight:700">Adreça del servei d'avisos</label>
-   <input id="avUrl" class="fld" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://script.google.com/macros/s/.../exec">
-   <div class="stack"><button class="btn primary block" id="avSave">Desar (aquest ordinador edita)</button><div class="row2"><button class="btn" id="avRead">Només lectura</button><button class="btn" id="avOff">Desactivar</button></div></div>
-   <p class="hint" id="avStatus" style="margin:12px 0 0" aria-live="polite"></p>
+   <h2 style="font-size:20px;margin-top:0">Connexió amb Google</h2>
+   <p class="hint" id="avStatus" aria-live="polite"></p>
+   <button class="btn block" id="avOff" hidden>Desconnectar aquest ordinador</button>
   </div>
   <div class="card">
-   <h2 style="font-size:20px;margin-top:0">Instal·lar-la al mòbil</h2>
-   <p style="margin:0 0 8px"><b>Android (Chrome):</b></p>
-   <ol class="steps"><li>Obre l'aplicació al Chrome.</li><li>Toca el menú <b>&#8942;</b> (a dalt a la dreta).</li><li>Tria <b>Afegeix a la pantalla d'inici</b>.</li></ol>
-   <p style="margin:14px 0 8px"><b>iPhone (Safari):</b></p>
-   <ol class="steps"><li>Obre l'aplicació al Safari.</li><li>Toca el botó <b>Compartir</b> (el quadrat amb la fletxa amunt).</li><li>Tria <b>Afegir a la pantalla d'inici</b>.</li></ol>
-   <p class="hint" style="margin:14px 0 0">Tot està dins d'un sol fitxer: funciona sense internet. Les dades es queden en aquest navegador i en aquest mòbil.</p>
+   <h2 style="font-size:20px;margin-top:0">Instal·lar-la a l'ordinador</h2>
+   <ol class="steps"><li>Obre l'enllaç amb el Chrome o l'Edge.</li><li>Prem la icona d'instal·lar, a la dreta de la barra de l'adreça.</li><li>Prem <b>Instal·lar</b>.</li></ol>
+   <p class="hint" style="margin:14px 0 0">Obre-la sempre des de la mateixa icona.</p>
   </div>
  </section>
 </main>
@@ -295,13 +290,19 @@ const now=new Date();const todayKey=keyOf(now.getFullYear(),now.getMonth(),now.g
 let data={days:{}};
 let canStore=true;
 const AKEY='calendaCarloMagno.avisos',RKEY='calendaCarloMagno.lectura';
-let av={url:'',mode:'',last:''};
+let av={url:'',mode:'',last:'',k:''};
+/* Canvis que encara no han arribat a Google: {dia:{o,n,h} o {}} (buit = esborrat) */
+const PKEY='calendaCarloMagno.pendents';
+let pend={};try{const p=JSON.parse(localStorage.getItem(PKEY)||'{}');if(p&&typeof p==='object')pend=p}catch(e){}
+const savePend=()=>{try{localStorage.setItem(PKEY,JSON.stringify(pend))}catch(e){}};
+const ED=()=>av.mode==='edit'&&!!av.url&&!!av.k;
+const touch=k=>{if(!ED())return;pend[k]=data.days[k]||{};savePend();queueSync()};
 try{const r=localStorage.getItem(AKEY);if(r){const p=JSON.parse(r);if(p&&typeof p.url==='string')av=Object.assign(av,p)}}catch(e){}
 const RO=()=>av.mode==='read'&&!!av.url;
 try{const raw=localStorage.getItem(RO()?RKEY:KEY);if(raw){const p=JSON.parse(raw);if(p&&p.days)data=p}}catch(e){canStore=false}
-const save=()=>{if(RO())return false;queueSync();try{localStorage.setItem(KEY,JSON.stringify(data));return true}catch(e){canStore=false;return false}};
+const save=()=>{if(RO())return false;try{localStorage.setItem(KEY,JSON.stringify(data));return true}catch(e){canStore=false;return false}};
 const getDay=k=>data.days[k]||{o:[],n:'',h:{}};
-const setDay=(k,v)=>{const o=ALL.map(x=>x.id).filter(id=>v.o.includes(id));const h={};const vh=v.h||{};o.forEach(id=>{if(vh[id]&&String(vh[id]).trim())h[id]=String(vh[id]).trim()});if(!o.length&&!v.n.trim())delete data.days[k];else{const d={o,n:v.n};if(Object.keys(h).length)d.h=h;data.days[k]=d}save()};
+const setDay=(k,v)=>{const prev=JSON.stringify(data.days[k]||0);const o=ALL.map(x=>x.id).filter(id=>v.o.includes(id));const h={};const vh=v.h||{};o.forEach(id=>{if(vh[id]&&String(vh[id]).trim())h[id]=String(vh[id]).trim()});if(!o.length&&!v.n.trim())delete data.days[k];else{const d={o,n:v.n};if(Object.keys(h).length)d.h=h;data.days[k]=d}const ch=JSON.stringify(data.days[k]||0)!==prev;save();if(ch)touch(k)};
 
 /* ---- toast ---- */
 let tt;const toast=msg=>{const t=$('toast');t.textContent=msg;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,2800)};
@@ -360,7 +361,7 @@ const flashSaved=()=>{$('saved').textContent=canStore?'Guardat':'Atenció: aques
 $('close').onclick=()=>closeDay();$('done').onclick=()=>closeDay();
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('sheet').hidden)closeDay()});
 $('clearDay').onclick=()=>{$('clearConfirm').innerHTML='<div class="confirm"><p>Segur que vols esborrar totes les marques i l\'anotació d\'aquest dia?</p><div class="row2"><button class="btn danger" id="cdYes">Sí, esborrar</button><button class="btn" id="cdNo">No</button></div></div>';
- $('cdYes').onclick=()=>{delete data.days[openKey];save();$('note').value='';renderOpts();$('clearConfirm').innerHTML='';toast('Dia esborrat')};
+ $('cdYes').onclick=()=>{delete data.days[openKey];save();touch(openKey);$('note').value='';renderOpts();$('clearConfirm').innerHTML='';toast('Dia esborrat')};
  $('cdNo').onclick=()=>$('clearConfirm').innerHTML=''};
 
 /* ---- pestanyes ---- */
@@ -395,6 +396,8 @@ function generate(){
  $('result').scrollIntoView({behavior:'smooth',block:'start'});
 }
 $('gen').onclick=generate;
+$('qPast').onclick=()=>{$('dFrom').value='2026-01-01';$('dTo').value=inRange(todayKey)?todayKey:'2027-12-31';generate()};
+$('qNext').onclick=()=>{$('dFrom').value=inRange(todayKey)?todayKey:'2026-01-01';$('dTo').value='2027-12-31';generate()};
 async function share(){
  if(navigator.share){try{await navigator.share({title:'Calenda Carlo Magno',text:summaryText});return}catch(e){if(e&&e.name==='AbortError')return}}
  const a=document.createElement('a');a.href='https://wa.me/?text='+encodeURIComponent(summaryText);a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove();
@@ -407,46 +410,84 @@ async function copyText(t,msg){
  toast(ok?msg:'No s\'ha pogut copiar automàticament');
 }
 
-/* ---- avisos per correu i mode lectura ---- */
+/* ---- Google: calendari compartit, còpia i avisos ---- */
 const saveAv=()=>{try{localStorage.setItem(AKEY,JSON.stringify(av))}catch(e){}};
-const validUrl=u=>/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u);
+const validUrl=u=>/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u)||/^http:\/\/localhost:\d+\/exec$/.test(u)&&location.hostname==='localhost';
 const fmtT=iso=>{try{return new Date(iso).toLocaleString('ca-ES',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})}catch(e){return ''}};
-function avStatus(msg,cls){const el=$('avStatus');if(msg){el.innerHTML='<span class="'+(cls||'')+'">'+esc(msg)+'</span>';return}
- if(!av.url){el.textContent='Desactivat: les dades només es guarden en aquest aparell.';return}
- el.innerHTML=RO()?'<span class="ok">Mode lectura activat.</span>'+(av.last?' Dades de l\'ordinador del '+esc(fmtT(av.last))+'.':''):'<span class="ok">Avisos activats.</span>'+(av.last?' Última actualització enviada: '+esc(fmtT(av.last))+'.':'')}
-function applyMode(){document.body.classList.toggle('ro',RO());$('roBar').hidden=!RO();$('sheetHint').textContent=RO()?'Mode lectura: només es pot consultar.':'Toca per marcar o desmarcar. Es guarda sol.';$('note').readOnly=RO();
- $('roTxt').textContent='Mode lectura'+(av.last?' · dades del '+fmtT(av.last):'')}
-function payload(){const noms={};ALL.forEach(o=>noms[o.id]=o.name);return JSON.stringify({app:'calenda',noms,days:data.days})}
-let syncT;function queueSync(){if(!av.url||RO())return;clearTimeout(syncT);syncT=setTimeout(()=>syncNow(false),2500)}
-async function syncNow(loud){
- if(!av.url||RO())return false;
- try{await fetch(av.url,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:payload()});av.last=new Date().toISOString();saveAv();avStatus();if(loud)toast('Dades enviades al servei d\'avisos');return true}
- catch(e){avStatus('No s\'ha pogut connectar amb el servei d\'avisos. Es tornarà a provar quan hi hagi internet.','ko');if(loud)toast('Sense connexió amb el servei d\'avisos');return false}
+let avErr='';
+function avStatus(){
+ const el=$('avStatus'),np=Object.keys(pend).length,on=RO()||ED();
+ $('avOff').hidden=!on;
+ let h;
+ if(!on)h='<span class="ko">No connectat.</span> Les dades només es guarden en aquest ordinador. Obre l\'enllaç de connexió que t\'han enviat.';
+ else{
+  h=RO()?'<span class="ok">Connectat, només lectura.</span> Aquí es veu el calendari, però no es pot canviar.':'<span class="ok">Connectat.</span> Cada canvi es guarda sol a Google.';
+  if(av.last)h+='<br>Última connexió: '+esc(fmtT(av.last))+'.';
+  if(av.copia)h+='<br>Última còpia de seguretat: '+esc(fmtT(av.copia))+'.';
+  if(av.avis)h+='<br>Últim avís per correu: '+esc(fmtT(av.avis))+'.';
+  if(ED()&&np)h+='<br><span class="ko">'+(np===1?'Hi ha 1 dia pendent':'Hi ha '+np+' dies pendents')+' d\'enviar.</span>';
+ }
+ if(avErr)h+='<br><span class="ko">'+esc(avErr)+'</span>';
+ el.innerHTML=h;
+ const warn=ED()&&(np>0&&!!avErr);
+ $('roBar').hidden=!RO()&&!warn;
+ $('roTxt').textContent=RO()?'Només lectura'+(av.canvi?' · últim canvi: '+fmtT(av.canvi):'')+(avErr?' · sense connexió':''):'Hi ha canvis que encara no s\'han guardat a Google. Es tornarà a provar sol.';
 }
-async function pullNow(loud){
- if(!RO())return false;
- try{const r=await fetch(av.url,{cache:'no-store'});const p=await r.json();if(!p||p.app!=='calenda'||typeof p.days!=='object')throw 0;
-  const clean={};Object.keys(p.days).forEach(k=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(k))return;const v=p.days[k]||{};const o=Array.isArray(v.o)?v.o.filter(id=>OPT[id]):[];const n=typeof v.n==='string'?v.n:'';const h={};if(v.h&&typeof v.h==='object')o.forEach(id=>{if(typeof v.h[id]==='string'&&v.h[id])h[id]=v.h[id].slice(0,8)});if(o.length||n.trim()){clean[k]={o,n};if(Object.keys(h).length)clean[k].h=h}});
-  data={days:clean};try{localStorage.setItem(RKEY,JSON.stringify(data))}catch(e){}
-  av.last=p.actualitzat||new Date().toISOString();saveAv();applyMode();avStatus();renderCal();if(!$('vBackup').hidden)renderStats();if(loud)toast('Calendari actualitzat');return true}
- catch(e){if(loud)toast('No s\'ha pogut actualitzar. Mira la connexió a internet.');return false}
+function applyMode(){document.body.classList.toggle('ro',RO());$('sheetHint').textContent=RO()?'Només lectura: aquí no es pot canviar res.':'Toca per marcar o desmarcar. Es guarda sol.';$('calHint').textContent=RO()?'Toca un dia per veure\'n el detall.':'Toca un dia per marcar-hi opcions o escriure-hi una anotació.';$('note').readOnly=RO();avStatus()}
+function cleanDays(days){const c={};Object.keys(days||{}).forEach(k=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(k))return;const v=days[k]||{};const o=Array.isArray(v.o)?v.o.filter(id=>OPT[id]):[];const n=typeof v.n==='string'?v.n:'';const h={};if(v.h&&typeof v.h==='object')o.forEach(id=>{if(typeof v.h[id]==='string'&&v.h[id].trim())h[id]=v.h[id].trim().slice(0,8)});if(o.length||n.trim()){c[k]={o,n};if(Object.keys(h).length)c[k].h=h}});return c}
+const ERR={clau:'L\'enllaç de connexió no és vàlid. Demana\'n un de nou.',xarxa:'Ara no es pot connectar amb Google. Es tornarà a provar sol.'};
+/* Parla amb Google. Envia només els dies canviats i rep el calendari sencer: una app buida no pot esborrar res. */
+let busy=null,again=false;
+function sync(loud){if(busy){again=true;return busy}busy=doSync(loud).finally(()=>{busy=null;if(again){again=false;queueSync()}});return busy}
+async function doSync(loud){
+ const edit=ED();if(!edit&&!RO())return false;
+ const url=av.url,k=av.k,sent=edit?JSON.parse(JSON.stringify(pend)):{};
+ let p;
+ try{
+  const post=Object.keys(sent).length>0;
+  const r=post?await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({app:'calenda',k,canvis:sent})}):await fetch(url+'?k='+encodeURIComponent(k),{cache:'no-store'});
+  p=await r.json();
+  if(!p||p.app!=='calenda')throw 0;
+  if(!p.error&&(p.v!==2||!p.days||typeof p.days!=='object'))throw 0;
+ }catch(e){avErr=ERR.xarxa;avStatus();if(loud)toast(ERR.xarxa);return false}
+ if(url!==av.url||k!==av.k)return false;
+ if(p.error){avErr=ERR[p.error]||ERR.xarxa;avStatus();if(loud)toast(avErr);return false}
+ const days=cleanDays(p.days);
+ if(edit){
+  Object.keys(sent).forEach(d=>{if(JSON.stringify(pend[d])===JSON.stringify(sent[d]))delete pend[d]});
+  /* Primera connexió: els dies que ja hi havia en aquest ordinador i falten a Google s'hi afegeixen */
+  if(!av.linked){const gone=new Set(p.esborrats||[]);Object.keys(data.days).forEach(d=>{if(!days[d]&&!gone.has(d))pend[d]=data.days[d]});av.linked=true}
+  Object.keys(pend).forEach(d=>{const v=pend[d];if(v&&((v.o&&v.o.length)||(v.n&&v.n.trim())))days[d]=v;else delete days[d]});
+  savePend();
+ }
+ /* El dia que s'està editant ara mateix no es toca */
+ if(edit&&openKey){if(data.days[openKey])days[openKey]=data.days[openKey];else delete days[openKey]}
+ data={days};try{localStorage.setItem(RO()?RKEY:KEY,JSON.stringify(data))}catch(e){}
+ avErr='';av.last=new Date().toISOString();av.canvi=p.actualitzat||'';av.copia=p.ultimaCopia||'';av.avis=p.ultimAvis||'';saveAv();
+ avStatus();renderCal();if(!$('vBackup').hidden)renderStats();
+ if(RO()&&openKey){renderOpts();$('note').value=getDay(openKey).n}
+ if(edit&&Object.keys(pend).length)queueSync();
+ if(loud)toast(edit?'Calendari guardat a Google':'Calendari actualitzat');
+ return true;
 }
-function setAv(u,mode){
- const wasRO=RO();av={url:u,mode:u?mode:'',last:''};saveAv();$('avUrl').value=u;
- if(wasRO!==RO()){let raw=null;try{raw=localStorage.getItem(RO()?RKEY:KEY)}catch(e){}data={days:{}};try{const p=raw&&JSON.parse(raw);if(p&&p.days)data=p}catch(e){}renderCal()}
- applyMode();avStatus();if(RO())pullNow(true);else if(u)syncNow(true);
+let syncT;function queueSync(){if(!ED())return;clearTimeout(syncT);syncT=setTimeout(()=>sync(false),1500)}
+function connect(u,k,mode){
+ av={url:u,k,mode:u?mode:'',last:''};saveAv();pend={};savePend();avErr='';
+ let raw=null;try{raw=localStorage.getItem(RO()?RKEY:KEY)}catch(e){}data={days:{}};try{const p=raw&&JSON.parse(raw);if(p&&p.days)data=p}catch(e){}
+ renderCal();applyMode();if(u)sync(true);
 }
-$('avUrl').value=av.url;applyMode();avStatus();
-const readUrl=()=>{const u=$('avUrl').value.trim();if(!validUrl(u)){avStatus('Aquesta adreça no sembla correcta. Ha de començar per https://script.google.com/macros/s/ i acabar en /exec.','ko');return ''}return u};
-$('avSave').onclick=()=>{const u=readUrl();if(u)setAv(u,'edit')};
-$('avRead').onclick=()=>{const u=readUrl();if(u)setAv(u,'read')};
-$('avOff').onclick=()=>{setAv('','');toast('Desactivat en aquest aparell')};
-$('roRefresh').onclick=()=>pullNow(true);
-/* Enllaços de configuració d'un sol toc: #avisos=URL (ordinador) i #lectura=URL (mòbil) */
-try{const m=location.hash.match(/^#(avisos|lectura)=(.+)$/);if(m){const u=decodeURIComponent(m[2]);history.replaceState(null,'',location.pathname+location.search);if(validUrl(u)){setAv(u,m[1]==='lectura'?'read':'edit');toast(m[1]==='lectura'?'Mode lectura activat':'Avisos per correu activats')}}}catch(e){}
-if(RO())pullNow(false);else if(av.url&&navigator.onLine!==false)syncNow(false);
-window.addEventListener('online',()=>{if(RO())pullNow(false);else if(av.url)syncNow(false)});
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&RO())pullNow(false)});
+$('avOff').onclick=()=>{connect('','','');toast('Desconnectat en aquest ordinador')};
+$('roRefresh').onclick=()=>sync(true);
+/* Enllaços d'un sol toc: #edita=URL&k=CLAU (pare) i #lectura=URL&k=CLAU (només mirar) */
+function fromHash(){try{const m=location.hash.match(/^#(edita|lectura)=([^&]+)&k=(\w+)$/);const old=/^#(avisos|lectura)=/.test(location.hash);if(m||old)history.replaceState(null,'',location.pathname+location.search);
+ if(m){const u=decodeURIComponent(m[2]);if(validUrl(u)){connect(u,m[3],m[1]==='lectura'?'read':'edit');return true}}
+ if(old)setTimeout(()=>toast('Aquest enllaç és antic. Demana\'n un de nou.'),300)}catch(e){}return false}
+window.addEventListener('hashchange',fromHash);
+const auto=()=>{if(navigator.onLine!==false&&(ED()||RO()))sync(false)};
+window.addEventListener('online',auto);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')auto();else if(ED()&&Object.keys(pend).length)sync(false)});
+setInterval(()=>{if(document.visibilityState==='visible')auto()},5*60*1000);
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
 
 /* ---- còpia de seguretat ---- */
 function renderStats(){const n=Object.keys(data.days).length;$('stats').textContent=n?'Ara hi ha '+n+(n===1?' dia':' dies')+' amb informació guardada.':'Encara no hi ha cap dia amb informació.';if(!canStore)$('stats').textContent+=' Atenció: aquest navegador no deixa guardar les dades.'}
@@ -466,10 +507,10 @@ $('file').onchange=()=>{
  r.onload=()=>{
   let p;try{p=JSON.parse(r.result)}catch(e){toast('Aquest fitxer no és una còpia vàlida');return}
   const days=p&&p.days;if(!days||typeof days!=='object'){toast('Aquest fitxer no és una còpia vàlida');return}
-  const clean={};Object.keys(days).forEach(k=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(k))return;const v=days[k]||{};const o=Array.isArray(v.o)?v.o.filter(id=>OPT[id]):[];const n=typeof v.n==='string'?v.n:'';const h={};if(v.h&&typeof v.h==='object')o.forEach(id=>{if(typeof v.h[id]==='string'&&v.h[id].trim())h[id]=v.h[id].trim().slice(0,8)});if(o.length||n.trim()){clean[k]={o,n};if(Object.keys(h).length)clean[k].h=h}});
+  const clean=cleanDays(days);
   const n=Object.keys(clean).length;
-  $('confirmBox').innerHTML='<div class="confirm"><p>La còpia té <b>'+n+(n===1?' dia':' dies')+'</b> amb informació. Si la restaures, <b>substituirà</b> el que hi ha ara en aquest aparell.</p><div class="row2"><button class="btn primary" id="rsYes">Sí, restaurar</button><button class="btn" id="rsNo">Cancel·lar</button></div></div>';
-  $('rsYes').onclick=()=>{data={days:clean};save();$('confirmBox').innerHTML='';renderCal();renderStats();toast('Còpia restaurada')};
+  $('confirmBox').innerHTML='<div class="confirm"><p>La còpia té <b>'+n+(n===1?' dia':' dies')+'</b> amb informació. Si la restaures, <b>substituirà</b> tot el calendari que hi ha ara.</p><div class="row2"><button class="btn primary" id="rsYes">Sí, restaurar</button><button class="btn" id="rsNo">Cancel·lar</button></div></div>';
+  $('rsYes').onclick=()=>{const before=Object.keys(data.days);data={days:clean};save();new Set([...before,...Object.keys(clean)]).forEach(touch);$('confirmBox').innerHTML='';renderCal();renderStats();toast('Còpia restaurada')};
   $('rsNo').onclick=()=>{$('confirmBox').innerHTML=''};
  };
  r.readAsText(f);$('file').value='';
@@ -478,7 +519,7 @@ $('file').onchange=()=>{
 /* ---- mode sense connexió ---- */
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 
-renderCal();
+if(!fromHash()){renderCal();applyMode();auto()}
 if(!canStore)toast('Atenció: aquest navegador no deixa guardar les dades');
 }
 </script>
